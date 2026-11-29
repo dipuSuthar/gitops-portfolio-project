@@ -13,3 +13,4 @@ images:
 replicas:
   - name: visitor-app
     count: 1
+    
