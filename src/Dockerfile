@@ -28,6 +28,7 @@ RUN chown -R appuser:appgroup /app
 
 USER 10001
 
+ENV PYTHONPATH=/app
 ENV HOST=0.0.0.0
 EXPOSE 5000
 
