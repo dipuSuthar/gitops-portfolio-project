@@ -1,0 +1,19 @@
+service:
+  type: NodePort
+  nodePort: 32000
+
+admin:
+  existingSecret: grafana-admin
+  userKey: admin-user
+  passwordKey: admin-password
+
+envFromSecret: grafana-smtp
+
+grafana.ini:
+  smtp:
+    enabled: true
+    host: $__env{GF_SMTP_HOST}
+    user: $__env{GF_SMTP_USER}
+    password: $__env{GF_SMTP_PASSWORD}
+    from_address: $__env{GF_SMTP_FROM_ADDRESS}
+    from_name: Grafana

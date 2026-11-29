@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: visitor-app-envs
+  namespace: argocd
+spec:
+  generators:
+    - list:
+        elements:
+          - env: dev
+            autoSync: "true"
+          - env: staging
+            autoSync: "true"
+          - env: prod
+            autoSync: "false"
+  template:
+    metadata:
+      name: "visitor-app-{{env}}"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/dipuSuthar/enterprise-gitops-platform.git
+        targetRevision: HEAD
+        path: "deploy/k8s/overlays/{{env}}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{env}}"
+      syncPolicy:
+        syncOptions:
+          - CreateNamespace=true
