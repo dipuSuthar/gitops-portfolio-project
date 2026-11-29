@@ -2,12 +2,12 @@ name: DevSecOps CI & GitOps Pipeline
 
 on:
   push:
-    branches: [ "develop", "main" ]
+    branches: ["develop", "main"]
     paths:
       - "src/**"
       - "deploy/**"
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
 
 permissions:
   contents: write
@@ -45,7 +45,7 @@ jobs:
         run: flake8 src/app --max-line-length=100
 
       - name: 3. SAST Python Security Scan (Bandit)
-        run: bandit -r src/app -ll   # Fails on Medium/High severity issues
+        run: bandit -r src/app -ll # Fails on Medium/High severity issues
 
       - name: 4. Unit Tests (Pytest)
         run: pytest src/tests/
@@ -61,7 +61,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: 5. Scan K8s Manifests & Dockerfile (Trivy Config)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@master
         with:
           scan-type: "config"
           scan-ref: "."
@@ -69,7 +69,7 @@ jobs:
           severity: "CRITICAL,HIGH"
 
       - name: 6. Scan Dependencies (Trivy FS)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@master
         with:
           scan-type: "fs"
           scan-ref: "src/"
@@ -97,7 +97,7 @@ jobs:
           docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/visitor-app:${{ steps.meta.outputs.TAG }} ./src
 
       - name: 7. Container Vulnerability Scan (Trivy Image)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@master
         with:
           image-ref: "${{ secrets.DOCKERHUB_USERNAME }}/visitor-app:${{ steps.meta.outputs.TAG }}"
           format: "table"
