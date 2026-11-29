@@ -119,11 +119,11 @@ jobs:
       # STAGE 4: GitOps Update (Auto-deploy to Dev)
       # ==========================================
       - name: Update Dev Overlay Image Tag
-        if: github.ref == 'refs/heads/develop'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
         run: |
           cd deploy/k8s/overlays/dev
           sed -i "s|newTag:.*|newTag: ${{ steps.meta.outputs.TAG }}|g" kustomization.yaml
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git commit -am "chore(dev): bump image to ${{ steps.meta.outputs.TAG }}"
+          git commit -am "chore(dev): bump image to ${{ steps.meta.outputs.TAG }} [skip ci]"
           git push
