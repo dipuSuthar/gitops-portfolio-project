@@ -1,0 +1,2 @@
+# Configure branch protection to require CODEOWNER review for production changes.
+/deploy/k8s/overlays/prod/ @dipuSuthar

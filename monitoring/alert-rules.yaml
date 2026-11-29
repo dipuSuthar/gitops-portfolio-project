@@ -1,0 +1,40 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: gitops-app-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: gitops-app
+      rules:
+        - alert: GitOpsAppHighCPU
+          expr: |
+            sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container="app",namespace=~"dev|staging|prod"}[5m]))
+            /
+            sum by (namespace, pod) (kube_pod_container_resource_limits{resource="cpu",container="app",namespace=~"dev|staging|prod"})
+            > 0.7
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: GitOps app CPU usage is above 70% of its limit.
+        - alert: GitOpsAppHighMemory
+          expr: |
+            container_memory_working_set_bytes{container="app",namespace=~"dev|staging|prod"}
+            /
+            kube_pod_container_resource_limits{resource="memory",container="app",namespace=~"dev|staging|prod"}
+            > 0.8
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: GitOps app memory usage is above 80% of its limit.
+        - alert: GitOpsAppUnavailable
+          expr: up{job=~".*gitops.*"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: A GitOps app scrape target is unavailable.

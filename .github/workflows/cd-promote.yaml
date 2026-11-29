@@ -1,0 +1,83 @@
+name: CD Promote
+
+on:
+  workflow_run:
+    workflows: ["CI DevSecOps"]
+    types: [completed]
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  promote-to-staging:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Read the development image
+        id: image
+        shell: bash
+        run: |
+          IMAGE=$(sed -n 's/^    newName: //p' deploy/k8s/overlays/dev/kustomization.yaml)
+          TAG=$(sed -n 's/^    newTag: //p' deploy/k8s/overlays/dev/kustomization.yaml)
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Update staging image
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          TAG: ${{ steps.image.outputs.tag }}
+        run: |
+          python -c "from pathlib import Path; import os; p=Path('deploy/k8s/overlays/staging/kustomization.yaml'); s=p.read_text(); s=s.replace('    newName: docker.io/your-dockerhub-user/gitops-app', '    newName: '+os.environ['IMAGE']).replace('    newTag: latest', '    newTag: '+os.environ['TAG']); p.write_text(s)"
+      - name: Open staging promotion pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.PROMOTION_TOKEN }}
+          branch: promote/staging-${{ steps.image.outputs.tag }}
+          delete-branch: true
+          commit-message: "chore(gitops): promote ${{ steps.image.outputs.tag }} to staging"
+          title: "Promote staging: ${{ steps.image.outputs.tag }}"
+          body: "Promotes the image validated in dev to the staging overlay."
+          add-paths: deploy/k8s/overlays/staging/kustomization.yaml
+
+  promote-to-production:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true && startsWith(github.event.pull_request.title, 'Promote staging:')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Read the staging image
+        id: image
+        shell: bash
+        run: |
+          IMAGE=$(sed -n 's/^    newName: //p' deploy/k8s/overlays/staging/kustomization.yaml)
+          TAG=$(sed -n 's/^    newTag: //p' deploy/k8s/overlays/staging/kustomization.yaml)
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Update production image
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          TAG: ${{ steps.image.outputs.tag }}
+        run: |
+          python -c "from pathlib import Path; import os; p=Path('deploy/k8s/overlays/prod/kustomization.yaml'); s=p.read_text(); s=s.replace('    newName: docker.io/your-dockerhub-user/gitops-app', '    newName: '+os.environ['IMAGE']).replace('    newTag: latest', '    newTag: '+os.environ['TAG']); p.write_text(s)"
+      - name: Open production promotion pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.PROMOTION_TOKEN }}
+          branch: promote/prod-${{ steps.image.outputs.tag }}
+          delete-branch: true
+          commit-message: "chore(gitops): promote ${{ steps.image.outputs.tag }} to prod"
+          title: "Promote prod: ${{ steps.image.outputs.tag }}"
+          body: "Promotes the image validated in staging to the production overlay."
+          add-paths: deploy/k8s/overlays/prod/kustomization.yaml
