@@ -8,7 +8,7 @@ resources:
 
 images:
   - name: dilip001/visitor-app
-    newTag: sha-initial
+    newTag: sha-31c781f
 
 replicas:
   - name: visitor-app
