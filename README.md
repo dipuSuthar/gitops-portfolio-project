@@ -1,187 +1,146 @@
-# GitOps CI/CD & Observability Pipeline on Kubernetes
+# Enterprise DevSecOps & GitOps Platform (`visitor-app`)
 
-A production-style **GitOps and monitoring pipeline** that deploys a stateful application (**Flask + Redis**) to a **K3s Kubernetes cluster on AWS EC2**. Delivery is automated with **GitHub Actions** and **ArgoCD**, and the cluster is monitored with **Prometheus** and **Grafana**, with **Gmail SMTP** alerts for high CPU.
-
-![Architecture Diagram](screenshots/architecture.svg)
-
----
-
-## At a Glance (for recruiters)
-
-| | |
-|---|---|
-| **What it does** | A `git push` builds, publishes and deploys the app to Kubernetes automatically, with no manual `kubectl`. |
-| **Why it matters** | Git is the single source of truth. Every deployment is versioned, auditable and easy to roll back. |
-| **Monitoring** | Live node and pod dashboards in Grafana, plus an email alert when CPU crosses a threshold. |
-| **My role** | Designed and built everything: infrastructure, CI pipeline, GitOps deployment, monitoring and alerting. |
-
-### Skills demonstrated
-
-| Area | What I did | Tools |
-|---|---|---|
-| **CI** | Built a pipeline that builds a non-root Docker image and pushes it to Docker Hub | GitHub Actions, Docker |
-| **GitOps / CD** | CI updates the image tag in Git; ArgoCD detects it and syncs the cluster | ArgoCD |
-| **Kubernetes** | Deployed a stateful Flask + Redis app with Deployments, Services and health probes | K3s, kubectl |
-| **Cloud** | Hosted the cluster on an AWS EC2 instance | AWS EC2, EBS |
-| **Observability** | Installed Prometheus and Grafana, used node and pod dashboards | Helm, Prometheus, Grafana |
-| **Alerting** | Configured a high-CPU alert with email notification and tested it with a CPU load test | Grafana, Gmail SMTP |
-| **Security basics** | Non-root container, secrets kept out of Git | Docker, Kubernetes Secrets |
-
----
-
-## Architecture and Workflow
-
-1. **Continuous Integration:** A developer pushes code to GitHub. **GitHub Actions** builds a non-root Docker image and pushes it to Docker Hub.
-2. **GitOps Sync (CD):** The workflow updates the image tag in `k8s/app-deployment.yaml` and commits it. **ArgoCD** watches the `k8s/` directory, detects the change and syncs the K3s cluster automatically using rolling updates.
-3. **Observability and Alerting:** **Prometheus** scrapes node, cluster and pod metrics. **Grafana** visualizes them (dashboards `1860` and `15760`). When CPU usage crosses the configured threshold, Grafana sends an email through **Gmail SMTP**.
-
-```text
-Developer -> GitHub -> GitHub Actions -> Docker Hub
-                            |
-                            v  (commits new image tag)
-                       k8s/ manifests -> ArgoCD -> K3s on AWS EC2
-                                                        |
-                                    Prometheus -> Grafana -> Gmail alert
-```
+An end-to-end **DevSecOps CI/CD and GitOps** portfolio project demonstrating automated security scanning, multi-stage container builds, immutable image tagging, and multi-environment Kubernetes deployments (`dev`, `staging`, `prod`) using **GitHub Actions**, **Kustomize**, and **ArgoCD**.
 
 ---
 
 ## Tech Stack
 
-| Category | Tools |
-|---|---|
-| **Cloud** | AWS EC2 (`t3.medium`, Ubuntu, 20 GB EBS) |
-| **Application** | Python (Flask), Redis |
-| **Containers** | Docker (non-root user) |
-| **Orchestration** | Kubernetes (K3s), Helm |
-| **CI/CD (GitOps)** | GitHub Actions, ArgoCD |
-| **Monitoring and Alerting** | Prometheus, Grafana, Gmail SMTP |
+| Layer | Tools & Technologies |
+| :--- | :--- |
+| **Application** | Python 3.11, Redis |
+| **Containerization** | Docker (multi-stage build, non-root `UID 10001`, patched slim base) |
+| **CI / DevSecOps** | GitHub Actions, Gitleaks, Flake8, Bandit, Pytest, Trivy (Config, FS, Image) |
+| **Container Registry** | Docker Hub (`dilip001/visitor-app`) |
+| **GitOps & CD** | ArgoCD (`AppProject` + `ApplicationSet`), Kustomize |
+| **Infrastructure** | Kubernetes on AWS EC2 |
 
 ---
 
-## Screenshots
-
-### 1. ArgoCD: Application Healthy and Synced
-![ArgoCD Dashboard](screenshots/argocd-ui.png)
-
-### 2. Grafana: Node Monitoring and Live CPU Load Test (Dashboard `1860`)
-![Grafana Node Exporter](screenshots/grafana-cpu-spike.png)
-
-### 3. Grafana: Kubernetes Pod Monitoring (Dashboard `15760`)
-![Grafana Pods](screenshots/grafana-pods.png)
-
-### 4. High-CPU Email Alert (Gmail SMTP)
-![Gmail Alert](screenshots/gmail-alert.png)
-
----
-
-## Repository Structure
+## Project Structure
 
 ```text
 gitops-portfolio-project/
-├── .github/workflows/
-│   └── ci.yaml                  # GitHub Actions: build image, push, update manifest
-├── app/
-│   ├── app.py                   # Flask app with health endpoints
-│   ├── requirements.txt         # Python dependencies
-│   └── Dockerfile               # Non-root Dockerfile
-├── k8s/                         # Manifests watched by ArgoCD
-│   ├── redis.yaml               # Redis Deployment and Service
-│   ├── app-deployment.yaml      # Flask Deployment (image tag updated by CI)
-│   └── app-service.yaml         # Flask NodePort Service
-├── argocd/
-│   └── application.yaml         # ArgoCD Application definition
-├
-└── screenshots/                 # Architecture and dashboard screenshots
+├── .github/
+│   └── workflows/
+│       ├── ci-devsecops.yaml        # 4-stage DevSecOps CI & dev GitOps auto-update
+│       └── cd-promote.yaml          # Environment promotion workflow (staging / prod)
+├── src/
+│   ├── app/                         # Python visitor-app source code
+│   ├── tests/                       # Pytest unit tests
+│   ├── requirements.txt             # Python dependencies
+│   └── Dockerfile                   # Hardened multi-stage Dockerfile
+├── deploy/
+│   └── k8s/
+│       ├── base/                    # Base K8s manifests (visitor-app + Redis)
+│       └── overlays/
+│           ├── dev/                 # Dev Kustomize overlay (auto-updated by CI)
+│           ├── staging/             # Staging Kustomize overlay
+│           └── prod/                # Production Kustomize overlay
+└── gitops/
+    └── argocd/
+        ├── projects/
+        │   └── app-project.yaml     # ArgoCD AppProject RBAC & repo restrictions
+        └── applicationset.yaml      # Generates dev, staging, and prod ArgoCD Apps
 ```
 
 ---
 
-## How to Run It
+## Multi-Environment Delivery
+
+All three environments are built from one shared `base/` with a Kustomize overlay per environment. A single ArgoCD `ApplicationSet` generates the `dev`, `staging` and `prod` Applications, so adding or changing an environment is a small Git change.
+
+| Environment | Overlay | How it gets updated |
+| :--- | :--- | :--- |
+| **dev** | `deploy/k8s/overlays/dev` | Automatically, by the CI pipeline on every verified push |
+| **staging** | `deploy/k8s/overlays/staging` | Promoted with `cd-promote.yaml` |
+| **prod** | `deploy/k8s/overlays/prod` | Promoted with `cd-promote.yaml` |
+
+The image is built and scanned once. The same immutable `sha-<commit>` tag is then promoted through the environments, so what was tested is exactly what runs in production.
+
+---
+
+## DevSecOps CI/CD Pipeline
+
+Every pull request and push to `main` or `develop` (touching `src/**` or `deploy/**`) triggers `.github/workflows/ci-devsecops.yaml`.
+
+### Stage 1: Secret Scanning, Linting & SAST
+- **Gitleaks:** scans git history for accidentally committed secrets.
+- **Flake8:** enforces Python code style and linting rules.
+- **Bandit:** runs Static Application Security Testing (SAST), failing on Medium/High issues.
+- **Pytest:** executes automated unit tests.
+
+### Stage 2: IaC & Dependency Scanning
+- **Trivy Config:** scans Kubernetes manifests and the Dockerfile for misconfigurations (`CRITICAL,HIGH`).
+- **Trivy FS:** scans Python dependencies in `src/` for known vulnerabilities.
+
+### Stage 3: Build, Container Scan & Push (runs on push events)
+- Builds a multi-stage Docker image tagged with the immutable 7-character Git SHA (`sha-<commit>`).
+- **Trivy Image:** scans the built container image before pushing (blocks on `CRITICAL,HIGH`).
+- Pushes the verified image to Docker Hub (`dilip001/visitor-app:sha-<commit>`).
+
+### Stage 4: GitOps Auto-Update
+- Automatically updates `newTag` in `deploy/k8s/overlays/dev/kustomization.yaml` and commits back to Git with `[skip ci]`.
+- ArgoCD detects the manifest change and syncs the `dev` namespace.
+
+---
+
+## Security Highlights
+
+- **Hardened container image:** the multi-stage build removes build tools (`setuptools`, `wheel`), applies OS security upgrades, and runs as a non-root user (`appuser`, UID `10001`).
+- **Kubernetes security:** Redis runs with `readOnlyRootFilesystem: true`, and ArgoCD deployments are scoped through an `AppProject`.
+- **Immutable deployments:** commit SHA tags (`sha-xxxxxxx`) replace mutable `latest` tags, giving full traceability and instant rollbacks.
+- **Shift-left scanning:** secrets, code, dependencies, manifests and the final image are all scanned before anything reaches the cluster.
+
+---
+
+## Getting Started
 
 ### Prerequisites
-- An AWS account and an EC2 instance (Ubuntu, `t3.medium` or larger, security group allowing the NodePorts you use)
-- A Docker Hub account
-- A Gmail account with an **App Password** (for SMTP alerts)
+- A running Kubernetes cluster (for example k3s or kubeadm on AWS EC2) with `kubectl` configured.
+- ArgoCD installed in the `argocd` namespace.
+- GitHub repository secrets configured:
+  - `DOCKERHUB_USERNAME`
+  - `DOCKERHUB_TOKEN`
+- GitHub Actions workflow permissions set to **Read and write** (*Settings → Actions → General*).
 
-### 1. Install K3s on the EC2 instance
+### 1. Create environment namespaces
 ```bash
-curl -sfL https://get.k3s.io | sh -
-sudo kubectl get nodes
+kubectl create namespace dev
+kubectl create namespace staging
+kubectl create namespace prod
 ```
 
-### 2. Install ArgoCD
+### 2. Deploy the ArgoCD project and ApplicationSet
 ```bash
-kubectl create namespace argocd
-kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+git clone https://github.com/dipuSuthar/gitops-portfolio-project.git
+cd gitops-portfolio-project
+
+kubectl apply -f gitops/argocd/projects/app-project.yaml
+kubectl apply -f gitops/argocd/applicationset.yaml
 ```
 
-### 3. Create the ArgoCD Application
+### 3. Verify applications and pods
 ```bash
-kubectl apply -f argocd/application.yaml
+kubectl get applications -n argocd
+kubectl get pods -n dev
 ```
-ArgoCD now watches the `k8s/` directory and deploys Redis and the Flask app.
 
-### 4. Configure GitHub Actions secrets
-In the repository, go to *Settings > Secrets and variables > Actions* and add:
-
-| Secret | Purpose |
-|---|---|
-| `DOCKERHUB_USERNAME` | Docker Hub login |
-| `DOCKERHUB_TOKEN` | Docker Hub access token |
-
-Also allow the workflow to push to the repo (*Settings > Actions > General > Workflow permissions > Read and write*), so it can commit the new image tag.
-
-### 5. Install Prometheus and Grafana
+### 4. Access the ArgoCD UI
 ```bash
-helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-helm repo update
-helm install monitoring prometheus-community/kube-prometheus-stack \
-  -n monitoring --create-namespace \
-  -f monitoring/grafana-smtp.yaml
+# Retrieve the initial admin password
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d; echo
+
+# Port-forward the ArgoCD server
+kubectl port-forward svc/argocd-server -n argocd 8080:443 --address 0.0.0.0
 ```
-Add your SMTP credentials through a Kubernetes Secret or a local, untracked values file. **Never commit real credentials.**
+Open `https://<EC2_PUBLIC_IP>:8080` in your browser and log in with username `admin`.
 
-### 6. Open Grafana and import dashboards
-Open Grafana on its NodePort, then import dashboards **1860** (Node Exporter Full) and **15760** (Kubernetes pods).
-
-### 7. Test the pipeline and the alert
-- Change something in `app/` and push. Watch GitHub Actions build the image and ArgoCD sync the new version.
-- Generate CPU load on the node (for example with `stress` or `stress-ng`) and watch the dashboard and the alert email.
-
----
-
-## Alerting
-
-| Item | Value |
-|---|---|
-| **Condition** | Node CPU usage above **80%** for **2 minutes** |
-| **Channel** | Email through Gmail SMTP |
-| **Tested with** | CPU load test, see screenshots 2 and 4 |
-
----
-
-## Key Learnings
-
-- With GitOps, deployments become Git commits: reviewable, traceable and reversible.
-- ArgoCD removes the need to give CI direct access to the cluster.
-- Dashboards show what is happening; **alerts** tell you when to look.
-- Never commit credentials. Use Secrets and sanitized values files.
-
----
-
-## Limitations and Future Improvements
-
-This is a learning and portfolio project, not a full production setup. Known gaps and the next steps I would take:
-
-- **High availability:** the cluster is a single K3s node. Next: a multi-node cluster or managed EKS.
-- **Ingress and TLS:** the app is exposed through NodePort. Next: an Ingress controller with cert-manager and HTTPS.
-- **Infrastructure as Code:** the EC2 instance was created manually. Next: provision it with Terraform.
-- **Redis persistence:** add a PersistentVolume so data survives pod restarts.
-- **Application metrics:** current dashboards show infrastructure (node and pod) metrics. Next: expose a `/metrics` endpoint for request rate and latency.
-- **Alerting:** move alert rules to code (`PrometheusRule`) and add Alertmanager with Slack.
-- **Pipeline security:** add image scanning (Trivy) and a Kubernetes manifest linter to CI.
-- **Scaling:** add a Horizontal Pod Autoscaler.
+### 5. Access visitor-app (dev)
+```bash
+kubectl port-forward svc/visitor-app-service -n dev 8081:80 --address 0.0.0.0
+```
+Open `http://<EC2_PUBLIC_IP>:8081` in your browser.
 
 ---
 
