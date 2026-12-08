@@ -1,6 +1,8 @@
 # Enterprise DevSecOps & GitOps Platform (`visitor-app`)
 
-An end-to-end **DevSecOps CI/CD and GitOps** portfolio project demonstrating automated security scanning, multi-stage container builds, immutable image tagging, and multi-environment Kubernetes deployments (`dev`, `staging`, `prod`) using **GitHub Actions**, **Kustomize**, and **ArgoCD**.
+An end-to-end **DevSecOps CI/CD and GitOps** portfolio project demonstrating automated security scanning, multi-stage container builds, immutable image tagging, and multi-environment Kubernetes deployments (`dev`, `staging`, `prod`) using **GitHub Actions**, **Kustomize**, and **ArgoCD**, with **Prometheus** and **Grafana** monitoring and email alerting.
+
+![Architecture Diagram](screenshots/architecture.svg)
 
 ---
 
@@ -14,6 +16,7 @@ An end-to-end **DevSecOps CI/CD and GitOps** portfolio project demonstrating aut
 | **Container Registry** | Docker Hub (`dilip001/visitor-app`) |
 | **GitOps & CD** | ArgoCD (`AppProject` + `ApplicationSet`), Kustomize |
 | **Infrastructure** | Kubernetes on AWS EC2 |
+| **Monitoring & Alerting** | Prometheus, Grafana, Helm, Gmail SMTP |
 
 ---
 
@@ -37,11 +40,14 @@ gitops-portfolio-project/
 │           ├── dev/                 # Dev Kustomize overlay (auto-updated by CI)
 │           ├── staging/             # Staging Kustomize overlay
 │           └── prod/                # Production Kustomize overlay
-└── gitops/
-    └── argocd/
-        ├── projects/
-        │   └── app-project.yaml     # ArgoCD AppProject RBAC & repo restrictions
-        └── applicationset.yaml      # Generates dev, staging, and prod ArgoCD Apps
+├── gitops/
+│   └── argocd/
+│       ├── projects/
+│       │   └── app-project.yaml     # ArgoCD AppProject RBAC & repo restrictions
+│       └── applicationset.yaml      # Generates dev, staging, and prod ArgoCD Apps
+├── monitoring/
+│   └── grafana-smtp.yaml            # Grafana SMTP settings (no real credentials)
+└── screenshots/                     # Architecture diagram and dashboard screenshots
 ```
 
 ---
@@ -141,6 +147,44 @@ Open `https://<EC2_PUBLIC_IP>:8080` in your browser and log in with username `ad
 kubectl port-forward svc/visitor-app-service -n dev 8081:80 --address 0.0.0.0
 ```
 Open `http://<EC2_PUBLIC_IP>:8081` in your browser.
+
+### 6. Install Prometheus and Grafana
+```bash
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+helm install monitoring prometheus-community/kube-prometheus-stack \
+  -n monitoring --create-namespace \
+  -f monitoring/grafana-smtp.yaml
+```
+Add your SMTP credentials through a Kubernetes Secret or a local, untracked values file. **Never commit real credentials.** Then open Grafana on its NodePort and import dashboards **1860** (Node Exporter Full) and **15760** (Kubernetes pods).
+
+---
+
+## Observability & Alerting
+
+**Prometheus** scrapes node, cluster and pod metrics, and **Grafana** visualizes them with dashboards `1860` and `15760`.
+
+| Item | Value |
+| :--- | :--- |
+| **Condition** | Node CPU usage above **80%** for **2 minutes** |
+| **Channel** | Email through Gmail SMTP |
+| **Tested with** | CPU load test, see screenshots 2 and 4 |
+
+---
+
+## Screenshots
+
+### 1. ArgoCD: Applications Healthy and Synced
+![ArgoCD Dashboard](screenshots/argocd-ui.png)
+
+### 2. Grafana: Node Monitoring and Live CPU Load Test (Dashboard `1860`)
+![Grafana Node Exporter](screenshots/grafana-cpu-spike.png)
+
+### 3. Grafana: Kubernetes Pod Monitoring (Dashboard `15760`)
+![Grafana Pods](screenshots/grafana-pods.png)
+
+### 4. High-CPU Email Alert (Gmail SMTP)
+![Gmail Alert](screenshots/gmail-alert.png)
 
 ---
 
